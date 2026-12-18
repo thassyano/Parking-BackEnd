@@ -10,6 +10,8 @@ public interface IReservaRepository
     Task<Reserva?> ObterPorIdAsync(int id);
     Task<Reserva?> ObterPorTokenAsync(Guid token);
     Task<IEnumerable<Reserva>> ObterPorPeriodoAsync(DateTime dataInicio, DateTime dataFim);
+    Task<IEnumerable<Reserva>> ObterEntradasPrevistasAsync(DateTime inicio, DateTime fim);
+    Task<IEnumerable<Reserva>> ObterSaidasPrevistasAsync(DateTime inicio, DateTime fim);
     Task<IEnumerable<Reserva>> ObterFiltradoAsync(DateTime? dataInicio, DateTime? dataFim, StatusReserva? status, TipoVaga? tipoVaga, string? placaVeiculo);
     Task<int> ContarVagasOcupadasAsync(TipoVaga tipoVaga, DateTime data, int? ignorarReservaId = null);
     Task<Reserva?> ObterConflitoPorPlacaAsync(string placa, DateTime entrada, DateTime saida, int? ignorarReservaId = null);
@@ -101,6 +103,32 @@ public class ReservaRepository : IReservaRepository
         return await _context.Reservas
             .Where(r => r.DataEntrada >= inicio && r.DataEntrada <= fim)
             .OrderBy(r => r.DataEntrada)
+            .ToListAsync();
+    }
+
+    /// <summary>Reservas (não canceladas) com entrada prevista entre início e fim, inclusive, da mais cedo para a mais tarde.</summary>
+    public async Task<IEnumerable<Reserva>> ObterEntradasPrevistasAsync(DateTime inicio, DateTime fim)
+    {
+        var inicioUtc = ToUtc(inicio);
+        var fimUtc = ToUtc(fim);
+
+        return await _context.Reservas
+            .Where(r => r.Status != StatusReserva.Cancelada
+                && r.DataEntrada >= inicioUtc && r.DataEntrada <= fimUtc)
+            .OrderBy(r => r.DataEntrada).ThenBy(r => r.Id)
+            .ToListAsync();
+    }
+
+    /// <summary>Reservas (não canceladas) com saída prevista entre início e fim, inclusive, da mais cedo para a mais tarde.</summary>
+    public async Task<IEnumerable<Reserva>> ObterSaidasPrevistasAsync(DateTime inicio, DateTime fim)
+    {
+        var inicioUtc = ToUtc(inicio);
+        var fimUtc = ToUtc(fim);
+
+        return await _context.Reservas
+            .Where(r => r.Status != StatusReserva.Cancelada
+                && r.DataSaidaPrevista >= inicioUtc && r.DataSaidaPrevista <= fimUtc)
+            .OrderBy(r => r.DataSaidaPrevista).ThenBy(r => r.Id)
             .ToListAsync();
     }
 
