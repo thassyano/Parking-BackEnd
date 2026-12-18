@@ -68,7 +68,7 @@ public class CaixaService : ICaixaService
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontSize = 16;
         ws.Cell("A3").Value = "Periodo:";
-        ws.Cell("B3").Value = $"{fechamento.DataInicio:dd/MM/yyyy} a {fechamento.DataFim:dd/MM/yyyy}";
+        ws.Cell("B3").Value = $"{fechamento.DataInicio:dd/MM/yyyy HH:mm} a {fechamento.DataFim:dd/MM/yyyy HH:mm}";
 
         ws.Cell("A5").Value = "Resumo";
         ws.Cell("A5").Style.Font.Bold = true;
@@ -103,7 +103,7 @@ public class CaixaService : ICaixaService
             ws.Cell(row, 3).Value = r.TelefoneCliente;
             ws.Cell(row, 4).Value = r.PlacaVeiculo ?? "-";
             ws.Cell(row, 5).Value = r.TipoVaga;
-            ws.Cell(row, 6).Value = r.DataEntrada.ToString("dd/MM/yyyy");
+            ws.Cell(row, 6).Value = r.DataEntrada.ToString("dd/MM/yyyy HH:mm");
             ws.Cell(row, 7).Value = r.QtdDias;
             ws.Cell(row, 8).Value = r.ValorFinal;
             ws.Cell(row, 8).Style.NumberFormat.Format = "R$ #,##0.00";

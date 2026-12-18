@@ -38,6 +38,8 @@ public class Reserva
     public string? CorVeiculo { get; set; }
 
     // Reserva
+    /// <summary>Pessoas que vêm com o veículo; usado para planejar o traslado/motoristas na saída.</summary>
+    public int QtdPessoas { get; set; } = 1;
     public TipoVaga TipoVaga { get; set; }
     public DateTime DataEntrada { get; set; }
     public int QtdDias { get; set; } = 1;

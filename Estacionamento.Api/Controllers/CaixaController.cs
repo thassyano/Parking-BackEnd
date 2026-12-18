@@ -41,7 +41,7 @@ public class CaixaController : ControllerBase
 
         var arquivo = await _caixaService.ExportarExcelAsync(filtro);
 
-        var nomeArquivo = $"fechamento-caixa-{filtro.DataInicio:yyyy-MM-dd}-a-{filtro.DataFim:yyyy-MM-dd}.xlsx";
+        var nomeArquivo = $"fechamento-caixa-{filtro.DataInicio:yyyy-MM-dd_HH-mm}-a-{filtro.DataFim:yyyy-MM-dd_HH-mm}.xlsx";
         return File(arquivo, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nomeArquivo);
     }
 }

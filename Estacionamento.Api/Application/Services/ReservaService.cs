@@ -69,10 +69,11 @@ public class ReservaService : IReservaService
             NomeCliente = dto.NomeCliente,
             TelefoneCliente = dto.TelefoneCliente,
             CpfCliente = dto.CpfCliente,
-            PlacaVeiculo = dto.PlacaVeiculo.ToUpper(),
+            PlacaVeiculo = PlacaHelper.Normalizar(dto.PlacaVeiculo),
             MarcaVeiculo = NormalizarTexto(dto.MarcaVeiculo),
             ModeloVeiculo = NormalizarTexto(dto.ModeloVeiculo),
             CorVeiculo = NormalizarTexto(dto.CorVeiculo),
+            QtdPessoas = dto.QtdPessoas,
             TipoVaga = tipoVaga,
             DataEntrada = dto.DataEntrada,
             QtdDias = estadia.DiariasCompletas,
@@ -97,6 +98,8 @@ public class ReservaService : IReservaService
             var placa = dto.Carros[i].PlacaVeiculo;
             if (!string.IsNullOrEmpty(placa) && placa.Length > 10)
                 throw new InvalidOperationException($"A placa do veículo {i + 1} não pode ter mais de 10 caracteres");
+            if (!string.IsNullOrEmpty(placa) && !PlacaHelper.EhValida(placa))
+                throw new InvalidOperationException($"Placa do veículo {i + 1} inválida. Use só letras e números, sem espaço ou caractere especial");
         }
 
         // Confere o bloqueio de todos os carros antes de gravar qualquer um (tudo ou nada)
@@ -116,6 +119,7 @@ public class ReservaService : IReservaService
                 MarcaVeiculo = carro.MarcaVeiculo,
                 ModeloVeiculo = carro.ModeloVeiculo,
                 CorVeiculo = carro.CorVeiculo,
+                QtdPessoas = carro.QtdPessoas,
                 TipoVaga = carro.TipoVaga,
                 DataEntrada = carro.DataEntrada,
                 DataSaidaPrevista = carro.DataSaidaPrevista,
@@ -153,10 +157,11 @@ public class ReservaService : IReservaService
             NomeCliente = dto.NomeCliente,
             TelefoneCliente = dto.TelefoneCliente,
             CpfCliente = dto.CpfCliente,
-            PlacaVeiculo = dto.PlacaVeiculo.ToUpper(),
+            PlacaVeiculo = PlacaHelper.Normalizar(dto.PlacaVeiculo),
             MarcaVeiculo = NormalizarTexto(dto.MarcaVeiculo),
             ModeloVeiculo = NormalizarTexto(dto.ModeloVeiculo),
             CorVeiculo = NormalizarTexto(dto.CorVeiculo),
+            QtdPessoas = dto.QtdPessoas,
             TipoVaga = tipoVaga,
             DataEntrada = dto.DataEntrada,
             QtdDias = estadia.DiariasCompletas,
@@ -181,6 +186,8 @@ public class ReservaService : IReservaService
             var placa = dto.Carros[i].PlacaVeiculo;
             if (!string.IsNullOrEmpty(placa) && placa.Length > 10)
                 throw new InvalidOperationException($"A placa do veículo {i + 1} não pode ter mais de 10 caracteres");
+            if (!string.IsNullOrEmpty(placa) && !PlacaHelper.EhValida(placa))
+                throw new InvalidOperationException($"Placa do veículo {i + 1} inválida. Use só letras e números, sem espaço ou caractere especial");
         }
 
         var criadas = new List<ReservaResponseDto>();
@@ -196,6 +203,7 @@ public class ReservaService : IReservaService
                 MarcaVeiculo = carro.MarcaVeiculo,
                 ModeloVeiculo = carro.ModeloVeiculo,
                 CorVeiculo = carro.CorVeiculo,
+                QtdPessoas = carro.QtdPessoas,
                 TipoVaga = carro.TipoVaga,
                 DataEntrada = carro.DataEntrada,
                 DataSaidaPrevista = carro.DataSaidaPrevista,
@@ -248,7 +256,7 @@ public class ReservaService : IReservaService
         var reserva = await _reservaRepository.ObterPorIdAsync(id);
         if (reserva == null) return null;
 
-        reserva.PlacaVeiculo = dto.PlacaVeiculo.ToUpper();
+        reserva.PlacaVeiculo = PlacaHelper.Normalizar(dto.PlacaVeiculo);
 
         await _reservaRepository.AtualizarAsync(reserva);
         return MapToResponse(reserva);
@@ -491,7 +499,7 @@ public class ReservaService : IReservaService
 
         // O cliente se identifica com placa + telefone (sem login).
         var placaConfere = string.Equals(
-            reserva.PlacaVeiculo?.Trim(), dto.PlacaVeiculo.Trim(), StringComparison.OrdinalIgnoreCase);
+            PlacaHelper.Normalizar(reserva.PlacaVeiculo), PlacaHelper.Normalizar(dto.PlacaVeiculo), StringComparison.Ordinal);
         var telefoneConfere = ApenasDigitos(reserva.TelefoneCliente) == ApenasDigitos(dto.TelefoneCliente)
             && ApenasDigitos(dto.TelefoneCliente).Length > 0;
 
@@ -530,7 +538,7 @@ public class ReservaService : IReservaService
             ?? throw new InvalidOperationException("O nome é obrigatório");
         var telefone = NormalizarTexto(dto.TelefoneCliente)
             ?? throw new InvalidOperationException("O telefone é obrigatório");
-        var placa = NormalizarTexto(dto.PlacaVeiculo)?.ToUpper();
+        var placa = NormalizarTexto(PlacaHelper.Normalizar(dto.PlacaVeiculo));
 
         var tipoVaga = string.IsNullOrWhiteSpace(dto.TipoVaga) ? reserva.TipoVaga : ParseTipoVaga(dto.TipoVaga);
         var entrada = dto.DataEntrada ?? reserva.DataEntrada;
@@ -568,6 +576,7 @@ public class ReservaService : IReservaService
             r.MarcaVeiculo = NormalizarTexto(dto.MarcaVeiculo);
             r.ModeloVeiculo = NormalizarTexto(dto.ModeloVeiculo);
             r.CorVeiculo = NormalizarTexto(dto.CorVeiculo);
+            if (dto.QtdPessoas.HasValue) r.QtdPessoas = dto.QtdPessoas.Value;
             r.Observacoes = NormalizarTexto(dto.Observacoes);
         }
 
@@ -611,7 +620,7 @@ public class ReservaService : IReservaService
         if (reserva == null) return null;
 
         var placaConfere = string.Equals(
-            reserva.PlacaVeiculo?.Trim(), dto.PlacaVeiculo.Trim(), StringComparison.OrdinalIgnoreCase);
+            PlacaHelper.Normalizar(reserva.PlacaVeiculo), PlacaHelper.Normalizar(dto.PlacaVeiculo), StringComparison.Ordinal);
 
         if (!placaConfere || !TelefoneConfere(reserva.TelefoneCliente, dto.TelefoneCliente))
             throw new InvalidOperationException("Não foi possível confirmar seus dados. Confira a placa e o telefone.");
@@ -848,6 +857,7 @@ public class ReservaService : IReservaService
         MarcaVeiculo = r.MarcaVeiculo,
         ModeloVeiculo = r.ModeloVeiculo,
         CorVeiculo = r.CorVeiculo,
+        QtdPessoas = r.QtdPessoas,
         TipoVaga = r.TipoVaga.ToString(),
         DataEntrada = r.DataEntrada,
         QtdDias = r.QtdDias,

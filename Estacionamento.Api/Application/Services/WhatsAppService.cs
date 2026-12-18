@@ -17,6 +17,8 @@ public interface IWhatsAppService
 
 public class WhatsAppService : IWhatsAppService
 {
+    private const string AvisoVagaCoberta = "⚠️ Vagas cobertas estão sujeitas à disponibilidade no momento da chegada.";
+
     private readonly IReservaRepository _reservaRepository;
     private readonly IConfiguracaoRepository _configuracaoRepository;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -55,7 +57,8 @@ public class WhatsAppService : IWhatsAppService
             $"📅 Entrada: {reserva.DataEntrada:dd/MM/yyyy}\n" +
             $"🚗 Placa: {reserva.PlacaVeiculo ?? "-"}\n" +
             $"🔑 Vaga: {reserva.TipoVaga}\n" +
-            $"📆 Dias: {reserva.QtdDias}\n\n" +
+            $"📆 Dias: {reserva.QtdDias}\n" +
+            (reserva.TipoVaga == TipoVaga.Coberta ? $"{AvisoVagaCoberta}\n" : string.Empty) + "\n" +
             $"✅ *Para CONFIRMAR sua reserva, clique aqui:*\n{linkConfirmacao}\n\n" +
             $"⚠️ Se não confirmar antes da data de entrada, a reserva será cancelada automaticamente.\n\n" +
             $"📍 Localização: https://maps.app.goo.gl/NKGxJoH1GgiaJHDE9\n\n" +

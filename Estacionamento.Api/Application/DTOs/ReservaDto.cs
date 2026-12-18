@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Estacionamento.Api.Helpers;
 
 namespace Estacionamento.Api.Application.DTOs;
 
@@ -16,6 +17,7 @@ public class CriarReservaOnlineDto
 
     [Required(ErrorMessage = "A placa é obrigatória")]
     [MaxLength(10, ErrorMessage = "Placa do automóvel deve ter no máximo 10 caracteres")]
+    [PlacaVeiculo]
     public string PlacaVeiculo { get; set; } = string.Empty;
 
     [Required]
@@ -44,6 +46,10 @@ public class CriarReservaOnlineDto
     [Required(ErrorMessage = "A cor do veículo é obrigatória")]
     [MaxLength(30, ErrorMessage = "Cor deve ter no máximo 30 caracteres")]
     public string? CorVeiculo { get; set; }
+
+    /// <summary>Quantidade de pessoas que vêm com este veículo (para planejar o traslado/motoristas na saída).</summary>
+    [Range(1, 50, ErrorMessage = "A quantidade de pessoas deve ser entre 1 e 50")]
+    public int QtdPessoas { get; set; } = 1;
 }
 
 // === FLUXO PRESENCIAL ===
@@ -60,6 +66,7 @@ public class CriarReservaPresencialDto
 
     [Required(ErrorMessage = "A placa é obrigatória")]
     [MaxLength(10, ErrorMessage = "Placa do veículo deve ter no máximo 10 caracteres")]
+    [PlacaVeiculo]
     public string PlacaVeiculo { get; set; } = string.Empty;
 
     [Required]
@@ -89,6 +96,10 @@ public class CriarReservaPresencialDto
     [MaxLength(30, ErrorMessage = "Cor deve ter no máximo 30 caracteres")]
     public string? CorVeiculo { get; set; }
 
+    /// <summary>Quantidade de pessoas que vêm com este veículo (para planejar o traslado/motoristas na saída).</summary>
+    [Range(1, 50, ErrorMessage = "A quantidade de pessoas deve ser entre 1 e 50")]
+    public int QtdPessoas { get; set; } = 1;
+
     /// <summary>
     /// Quando true, a reserva é criada como Pendente (sem check-in imediato).
     /// </summary>
@@ -100,6 +111,7 @@ public class AssociarPlacaDto
 {
     [Required(ErrorMessage = "A placa é obrigatória")]
     [MaxLength(10)]
+    [PlacaVeiculo]
     public string PlacaVeiculo { get; set; } = string.Empty;
 }
 
@@ -124,6 +136,7 @@ public class ReservaResponseDto
     public string? MarcaVeiculo { get; set; }
     public string? ModeloVeiculo { get; set; }
     public string? CorVeiculo { get; set; }
+    public int QtdPessoas { get; set; }
     public string TipoVaga { get; set; } = string.Empty;
     public DateTime DataEntrada { get; set; }
     public int QtdDias { get; set; }
@@ -159,6 +172,7 @@ public class FiltroReservaDto
 // === FLUXO ONLINE EM LOTE (múltiplos veículos) ===
 public class CarroLoteDto
 {
+    [PlacaVeiculo]
     public string? PlacaVeiculo { get; set; }
 
     [Required]
@@ -187,6 +201,10 @@ public class CarroLoteDto
     [Required(ErrorMessage = "A cor do veículo é obrigatória")]
     [MaxLength(30)]
     public string? CorVeiculo { get; set; }
+
+    /// <summary>Quantidade de pessoas que vêm com este veículo (para planejar o traslado/motoristas na saída).</summary>
+    [Range(1, 50, ErrorMessage = "A quantidade de pessoas deve ser entre 1 e 50")]
+    public int QtdPessoas { get; set; } = 1;
 }
 
 public class CriarReservaLoteOnlineDto
@@ -216,6 +234,7 @@ public class CarroPresencialLoteDto
 {
     [Required(ErrorMessage = "A placa é obrigatória")]
     [MaxLength(10)]
+    [PlacaVeiculo]
     public string PlacaVeiculo { get; set; } = string.Empty;
 
     [Required]
@@ -244,6 +263,10 @@ public class CarroPresencialLoteDto
     [Required(ErrorMessage = "A cor do veículo é obrigatória")]
     [MaxLength(30)]
     public string? CorVeiculo { get; set; }
+
+    /// <summary>Quantidade de pessoas que vêm com este veículo (para planejar o traslado/motoristas na saída).</summary>
+    [Range(1, 50, ErrorMessage = "A quantidade de pessoas deve ser entre 1 e 50")]
+    public int QtdPessoas { get; set; } = 1;
 }
 
 public class CriarReservaLotePresencialDto
@@ -368,6 +391,7 @@ public class EditarReservaAdminDto
     public string? CpfCliente { get; set; }
 
     [MaxLength(10, ErrorMessage = "Placa do veículo deve ter no máximo 10 caracteres")]
+    [PlacaVeiculo]
     public string? PlacaVeiculo { get; set; }
 
     [Required(ErrorMessage = "A marca do veículo é obrigatória")]
@@ -381,6 +405,10 @@ public class EditarReservaAdminDto
     [Required(ErrorMessage = "A cor do veículo é obrigatória")]
     [MaxLength(30, ErrorMessage = "Cor deve ter no máximo 30 caracteres")]
     public string? CorVeiculo { get; set; }
+
+    /// <summary>Opcional: quantidade de pessoas. Nulo = mantém.</summary>
+    [Range(1, 50, ErrorMessage = "A quantidade de pessoas deve ser entre 1 e 50")]
+    public int? QtdPessoas { get; set; }
 
     [MaxLength(500, ErrorMessage = "Observações devem ter no máximo 500 caracteres")]
     public string? Observacoes { get; set; }

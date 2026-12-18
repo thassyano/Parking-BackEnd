@@ -10,6 +10,8 @@ public interface IReservaRepository
     Task<Reserva?> ObterPorIdAsync(int id);
     Task<Reserva?> ObterPorTokenAsync(Guid token);
     Task<IEnumerable<Reserva>> ObterPorPeriodoAsync(DateTime dataInicio, DateTime dataFim);
+    Task<IEnumerable<Reserva>> ObterEntradasPrevistasAsync(DateTime inicio, DateTime fim);
+    Task<IEnumerable<Reserva>> ObterSaidasPrevistasAsync(DateTime inicio, DateTime fim);
     Task<IEnumerable<Reserva>> ObterFiltradoAsync(DateTime? dataInicio, DateTime? dataFim, StatusReserva? status, TipoVaga? tipoVaga, string? placaVeiculo);
     Task<int> ContarVagasOcupadasAsync(TipoVaga tipoVaga, DateTime data, int? ignorarReservaId = null);
     Task<Reserva?> ObterConflitoPorPlacaAsync(string placa, DateTime entrada, DateTime saida, int? ignorarReservaId = null);
@@ -104,6 +106,32 @@ public class ReservaRepository : IReservaRepository
             .ToListAsync();
     }
 
+    /// <summary>Reservas (não canceladas) com entrada prevista entre início e fim, inclusive, da mais cedo para a mais tarde.</summary>
+    public async Task<IEnumerable<Reserva>> ObterEntradasPrevistasAsync(DateTime inicio, DateTime fim)
+    {
+        var inicioUtc = ToUtc(inicio);
+        var fimUtc = ToUtc(fim);
+
+        return await _context.Reservas
+            .Where(r => r.Status != StatusReserva.Cancelada
+                && r.DataEntrada >= inicioUtc && r.DataEntrada <= fimUtc)
+            .OrderBy(r => r.DataEntrada).ThenBy(r => r.Id)
+            .ToListAsync();
+    }
+
+    /// <summary>Reservas (não canceladas) com saída prevista entre início e fim, inclusive, da mais cedo para a mais tarde.</summary>
+    public async Task<IEnumerable<Reserva>> ObterSaidasPrevistasAsync(DateTime inicio, DateTime fim)
+    {
+        var inicioUtc = ToUtc(inicio);
+        var fimUtc = ToUtc(fim);
+
+        return await _context.Reservas
+            .Where(r => r.Status != StatusReserva.Cancelada
+                && r.DataSaidaPrevista >= inicioUtc && r.DataSaidaPrevista <= fimUtc)
+            .OrderBy(r => r.DataSaidaPrevista).ThenBy(r => r.Id)
+            .ToListAsync();
+    }
+
     public async Task<IEnumerable<Reserva>> ObterFiltradoAsync(
         DateTime? dataInicio, DateTime? dataFim,
         StatusReserva? status, TipoVaga? tipoVaga, string? placaVeiculo)
@@ -132,7 +160,7 @@ public class ReservaRepository : IReservaRepository
             query = query.Where(r => r.TipoVaga == tipoVaga.Value);
         if (!string.IsNullOrWhiteSpace(placaVeiculo))
         {
-            var placa = placaVeiculo.Trim().ToUpper();
+            var placa = Helpers.PlacaHelper.Normalizar(placaVeiculo);
             query = query.Where(r => r.PlacaVeiculo != null && r.PlacaVeiculo == placa);
         }
 
@@ -163,7 +191,7 @@ public class ReservaRepository : IReservaRepository
 
     public async Task<Reserva?> ObterConflitoPorPlacaAsync(string placa, DateTime entrada, DateTime saida, int? ignorarReservaId = null)
     {
-        var placaNormalizada = placa.Trim().ToUpper();
+        var placaNormalizada = Helpers.PlacaHelper.Normalizar(placa);
         var entradaUtc = ToUtc(entrada);
         var saidaUtc = ToUtc(saida);
 
@@ -187,7 +215,7 @@ public class ReservaRepository : IReservaRepository
     /// <summary>Reservas ainda não iniciadas (Pendente/Confirmada) da placa, com entrada no futuro, da mais próxima para a mais distante.</summary>
     public async Task<IEnumerable<Reserva>> ObterAtivasFuturasPorPlacaAsync(string placa, DateTime agora)
     {
-        var placaNormalizada = placa.Trim().ToUpper();
+        var placaNormalizada = Helpers.PlacaHelper.Normalizar(placa);
         var statusAlteraveis = new[] { StatusReserva.Pendente, StatusReserva.Confirmada };
 
         return await _context.Reservas
