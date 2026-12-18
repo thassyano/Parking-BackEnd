@@ -132,7 +132,7 @@ public class ReservaRepository : IReservaRepository
             query = query.Where(r => r.TipoVaga == tipoVaga.Value);
         if (!string.IsNullOrWhiteSpace(placaVeiculo))
         {
-            var placa = placaVeiculo.Trim().ToUpper();
+            var placa = Helpers.PlacaHelper.Normalizar(placaVeiculo);
             query = query.Where(r => r.PlacaVeiculo != null && r.PlacaVeiculo == placa);
         }
 
@@ -163,7 +163,7 @@ public class ReservaRepository : IReservaRepository
 
     public async Task<Reserva?> ObterConflitoPorPlacaAsync(string placa, DateTime entrada, DateTime saida, int? ignorarReservaId = null)
     {
-        var placaNormalizada = placa.Trim().ToUpper();
+        var placaNormalizada = Helpers.PlacaHelper.Normalizar(placa);
         var entradaUtc = ToUtc(entrada);
         var saidaUtc = ToUtc(saida);
 
@@ -187,7 +187,7 @@ public class ReservaRepository : IReservaRepository
     /// <summary>Reservas ainda não iniciadas (Pendente/Confirmada) da placa, com entrada no futuro, da mais próxima para a mais distante.</summary>
     public async Task<IEnumerable<Reserva>> ObterAtivasFuturasPorPlacaAsync(string placa, DateTime agora)
     {
-        var placaNormalizada = placa.Trim().ToUpper();
+        var placaNormalizada = Helpers.PlacaHelper.Normalizar(placa);
         var statusAlteraveis = new[] { StatusReserva.Pendente, StatusReserva.Confirmada };
 
         return await _context.Reservas
