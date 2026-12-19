@@ -13,6 +13,7 @@ public static class AcaoLog
 
     public const string ReservaOnline = "ReservaOnline";
     public const string ReservaPresencial = "ReservaPresencial";
+    public const string ReservaExcedente = "ReservaExcedente";
     public const string ReservaAlterada = "ReservaAlterada";
     public const string ReservaPlacaAssociada = "ReservaPlacaAssociada";
     public const string ReservaCheckin = "ReservaCheckin";

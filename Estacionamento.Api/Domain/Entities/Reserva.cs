@@ -63,6 +63,12 @@ public class Reserva
     // Status e fluxo
     public StatusReserva Status { get; set; } = StatusReserva.Pendente;
     public OrigemReserva Origem { get; set; } = OrigemReserva.Online;
+
+    /// <summary>
+    /// Reserva presencial criada com o dia lotado (autorizada no balcão). Não conta na capacidade de vagas,
+    /// para não bloquear nem alterar a disponibilidade das demais reservas.
+    /// </summary>
+    public bool Excedente { get; set; }
     public DateTime? DataCheckin { get; set; }
     public DateTime? DataCheckout { get; set; }
 

@@ -183,6 +183,7 @@ public class ReservaRepository : IReservaRepository
 
         return await _context.Reservas
             .CountAsync(r => r.TipoVaga == tipoVaga
+                && !r.Excedente
                 && (ignorarReservaId == null || r.Id != ignorarReservaId)
                 && statusAtivos.Contains(r.Status)
                 && r.DataEntrada < fimDoDia

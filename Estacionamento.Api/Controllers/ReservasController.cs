@@ -108,7 +108,12 @@ public class ReservasController : ControllerBase
         try
         {
             var reserva = await _reservaService.CriarPresencialAsync(dto);
+            await RegistrarExcedenteAsync(reserva);
             return CreatedAtAction(nameof(ObterPorId), new { id = reserva.Id }, reserva);
+        }
+        catch (SemVagasException ex)
+        {
+            return SemVagas(ex);
         }
         catch (InvalidOperationException ex)
         {
@@ -127,12 +132,37 @@ public class ReservasController : ControllerBase
         try
         {
             var resultado = await _reservaService.CriarPresencialLoteAsync(dto);
+            foreach (var reserva in resultado.Reservas)
+                await RegistrarExcedenteAsync(reserva);
             return Ok(resultado);
+        }
+        catch (SemVagasException ex)
+        {
+            return SemVagas(ex);
         }
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// 409 com code SEM_VAGAS: o front pergunta ao admin se quer reservar mesmo assim
+    /// e reenvia com PermitirExcedente = true.
+    /// </summary>
+    private IActionResult SemVagas(SemVagasException ex) =>
+        Conflict(new { message = ex.Message, code = "SEM_VAGAS" });
+
+    private Task RegistrarExcedenteAsync(ReservaResponseDto reserva)
+    {
+        if (!reserva.Excedente)
+            return Task.CompletedTask;
+
+        return _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
+            User, AcaoLog.ReservaExcedente,
+            $"Reserva #{reserva.Id} (placa {reserva.PlacaVeiculo}) criada acima da lotação: " +
+            $"vaga {reserva.TipoVaga}, {reserva.DataEntrada:dd/MM/yyyy HH:mm} - {reserva.DataSaidaPrevista:dd/MM/yyyy HH:mm}",
+            "Reserva", reserva.Id));
     }
 
     /// <summary>Associar placa ao cliente online quando ele chega no estacionamento</summary>

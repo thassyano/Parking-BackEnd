@@ -150,7 +150,10 @@ public class ReservaService : IReservaService
             dto.DataEntrada, dto.DataSaidaPrevista,
             preco.ValorHorasAdicionaisAte6h, preco.ValorHorasAdicionaisAte12h, preco.ValorDiaria);
 
-        await VerificarDisponibilidadeAsync(tipoVaga, dto.DataEntrada, estadia.DiariasCobradas);
+        // Dia lotado: o admin precisa confirmar (PermitirExcedente). Sem confirmação, responde 409 SEM_VAGAS.
+        var faltaDeVaga = await ObterFaltaDeVagaAsync(tipoVaga, dto.DataEntrada, estadia.DiariasCobradas);
+        if (faltaDeVaga != null && !dto.PermitirExcedente)
+            throw new SemVagasException(faltaDeVaga);
 
         var reserva = new Reserva
         {
@@ -170,6 +173,7 @@ public class ReservaService : IReservaService
             ValorTotal = estadia.ValorEstadia,
             ValorFinal = estadia.ValorEstadia,
             Origem = OrigemReserva.Presencial,
+            Excedente = faltaDeVaga != null,
             Status = dto.ReservaFutura ? StatusReserva.Pendente : StatusReserva.CheckinRealizado,
             DataCheckin = dto.ReservaFutura ? null : DateTimeHelper.AgoraBrasilia(),
             Observacoes = dto.Observacoes
@@ -190,12 +194,22 @@ public class ReservaService : IReservaService
                 throw new InvalidOperationException($"Placa do veículo {i + 1} inválida. Use só letras e números, sem espaço ou caractere especial");
         }
 
+        // Valida todos os veículos antes de gravar qualquer um: se faltar vaga e o admin ainda não confirmou,
+        // nada é criado (o reenvio com a confirmação não duplica os carros que já couberiam).
+        if (!dto.PermitirExcedente)
+        {
+            var faltas = await ObterFaltasDeVagaLotePresencialAsync(dto.Carros);
+            if (faltas.Count > 0)
+                throw new SemVagasException(string.Join(" ", faltas));
+        }
+
         var criadas = new List<ReservaResponseDto>();
 
         foreach (var carro in dto.Carros)
         {
             var reservaDto = new CriarReservaPresencialDto
             {
+                PermitirExcedente = dto.PermitirExcedente,
                 NomeCliente = dto.NomeCliente,
                 TelefoneCliente = dto.TelefoneCliente,
                 CpfCliente = dto.CpfCliente,
@@ -488,7 +502,7 @@ public class ReservaService : IReservaService
             ? reserva.TipoVaga
             : ParseTipoVaga(dto.TipoVaga);
 
-        await ReaplicarPeriodoAsync(reserva, entrada, dto.DataSaidaPrevista, tipoVaga);
+        await ReaplicarPeriodoAsync(reserva, entrada, dto.DataSaidaPrevista, tipoVaga, admin: true);
         return MapToResponse(reserva);
     }
 
@@ -583,7 +597,7 @@ public class ReservaService : IReservaService
         if (mudouPeriodo || mudouVaga)
         {
             // Refaz disponibilidade e valores previstos; os campos só são aplicados se tudo for válido
-            await ReaplicarPeriodoAsync(reserva, entrada, saida, tipoVaga, AplicarCampos);
+            await ReaplicarPeriodoAsync(reserva, entrada, saida, tipoVaga, AplicarCampos, admin: true);
         }
         else
         {
@@ -748,7 +762,7 @@ public class ReservaService : IReservaService
     /// <summary>Aplica novo período/vaga a uma reserva ainda não iniciada, refazendo disponibilidade e valores.</summary>
     private async Task ReaplicarPeriodoAsync(
         Reserva reserva, DateTime entrada, DateTime saidaPrevista, TipoVaga tipoVaga,
-        Action<Reserva>? aplicarAlteracoes = null)
+        Action<Reserva>? aplicarAlteracoes = null, bool admin = false)
     {
         if (saidaPrevista <= entrada)
             throw new InvalidOperationException("A saída deve ser depois da entrada");
@@ -760,8 +774,15 @@ public class ReservaService : IReservaService
             entrada, saidaPrevista,
             preco.ValorHorasAdicionaisAte6h, preco.ValorHorasAdicionaisAte12h, preco.ValorDiaria);
 
-        // A própria reserva não conta como vaga ocupada na verificação
-        await VerificarDisponibilidadeAsync(tipoVaga, entrada, estadia.DiariasCobradas, reserva.Id);
+        // A própria reserva não conta como vaga ocupada na verificação.
+        // Reserva excedente editada pelo admin não é barrada pela lotação; a marca só se mantém se o dia ainda estiver lotado.
+        // Edição feita pelo cliente nunca ignora a lotação.
+        var faltaDeVaga = await ObterFaltaDeVagaAsync(tipoVaga, entrada, estadia.DiariasCobradas, reserva.Id);
+        var excedenteMantido = admin && reserva.Excedente;
+        if (faltaDeVaga != null && !excedenteMantido)
+            throw new SemVagasException(faltaDeVaga);
+        if (excedenteMantido)
+            reserva.Excedente = faltaDeVaga != null;
 
         reserva.DataEntrada = entrada;
         reserva.DataSaidaPrevista = saidaPrevista;
@@ -830,6 +851,16 @@ public class ReservaService : IReservaService
 
     private async Task VerificarDisponibilidadeAsync(TipoVaga tipoVaga, DateTime dataEntrada, int qtdDias, int? ignorarReservaId = null)
     {
+        var falta = await ObterFaltaDeVagaAsync(tipoVaga, dataEntrada, qtdDias, ignorarReservaId);
+        if (falta != null)
+            throw new SemVagasException(falta);
+    }
+
+    /// <summary>Mensagem do primeiro dia sem vaga no período, ou null quando há vaga em todos os dias.</summary>
+    private async Task<string?> ObterFaltaDeVagaAsync(
+        TipoVaga tipoVaga, DateTime dataEntrada, int qtdDias, int? ignorarReservaId = null,
+        IReadOnlyDictionary<(TipoVaga, DateTime), int>? jaReservadasNoLote = null)
+    {
         var config = await _configuracaoRepository.ObterAsync()
             ?? throw new InvalidOperationException("Configuração do estacionamento não encontrada. Execute o seed primeiro.");
 
@@ -841,10 +872,48 @@ public class ReservaService : IReservaService
         {
             var data = dataEntrada.Date.AddDays(i);
             var ocupadas = await _reservaRepository.ContarVagasOcupadasAsync(tipoVaga, data, ignorarReservaId);
+            if (jaReservadasNoLote != null && jaReservadasNoLote.TryGetValue((tipoVaga, data), out var noLote))
+                ocupadas += noLote;
 
             if (ocupadas >= totalVagas)
-                throw new InvalidOperationException($"Não há vagas {tipoVaga} disponíveis para {data:dd/MM/yyyy}");
+                return $"Não há vagas {tipoVaga} disponíveis para {data:dd/MM/yyyy}";
         }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Confere o lote inteiro sem gravar nada, contando também os veículos anteriores do mesmo lote
+    /// (dois carros no mesmo dia disputam a mesma vaga restante).
+    /// </summary>
+    private async Task<List<string>> ObterFaltasDeVagaLotePresencialAsync(IReadOnlyList<CarroPresencialLoteDto> carros)
+    {
+        var faltas = new List<string>();
+        var noLote = new Dictionary<(TipoVaga, DateTime), int>();
+
+        for (int i = 0; i < carros.Count; i++)
+        {
+            var carro = carros[i];
+            var tipoVaga = Enum.Parse<TipoVaga>(carro.TipoVaga, true);
+            var preco = await _precoRepository.ObterAtivoAsync(tipoVaga)
+                ?? throw new InvalidOperationException($"Nenhum preço ativo para vaga {carro.TipoVaga}");
+
+            var estadia = CalculadoraEstadia.Calcular(
+                carro.DataEntrada, carro.DataSaidaPrevista,
+                preco.ValorHorasAdicionaisAte6h, preco.ValorHorasAdicionaisAte12h, preco.ValorDiaria);
+
+            var falta = await ObterFaltaDeVagaAsync(tipoVaga, carro.DataEntrada, estadia.DiariasCobradas, null, noLote);
+            if (falta != null)
+                faltas.Add($"Veículo {i + 1}: {falta}.");
+
+            for (int d = 0; d < estadia.DiariasCobradas; d++)
+            {
+                var chave = (tipoVaga, carro.DataEntrada.Date.AddDays(d));
+                noLote[chave] = noLote.GetValueOrDefault(chave) + 1;
+            }
+        }
+
+        return faltas;
     }
 
     private static ReservaResponseDto MapToResponse(Reserva r) => new()
@@ -872,6 +941,7 @@ public class ReservaService : IReservaService
         Pago = r.Pago,
         Status = r.Status.ToString(),
         Origem = r.Origem.ToString(),
+        Excedente = r.Excedente,
         DataCheckin = r.DataCheckin,
         DataCheckout = r.DataCheckout,
         Observacoes = r.Observacoes,
