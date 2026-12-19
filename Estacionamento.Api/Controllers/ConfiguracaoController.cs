@@ -10,7 +10,7 @@ namespace Estacionamento.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Policy = AdminRoles.AdminMaster)]
 public class ConfiguracaoController : ControllerBase
 {
     private readonly IConfiguracaoRepository _configuracaoRepository;
