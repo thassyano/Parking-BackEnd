@@ -161,6 +161,13 @@ public class ReservasController : ControllerBase
             if (reserva == null)
                 return NotFound(new { message = "Reserva não encontrada" });
 
+            // Registra o momento real do check-in e compara com a entrada agendada (ajuda a achar check-in antecipado)
+            await _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
+                User, AcaoLog.ReservaCheckin,
+                $"Check-in da reserva #{id} (placa {reserva.PlacaVeiculo}) em {reserva.DataCheckin:dd/MM/yyyy HH:mm}. " +
+                $"Entrada agendada: {reserva.DataEntrada:dd/MM/yyyy HH:mm}",
+                "Reserva", id));
+
             return Ok(reserva);
         }
         catch (InvalidOperationException ex)
@@ -182,6 +189,13 @@ public class ReservasController : ControllerBase
             var reserva = await _reservaService.CheckoutAsync(id, dto);
             if (reserva == null)
                 return NotFound(new { message = "Reserva não encontrada" });
+
+            await _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
+                User, AcaoLog.ReservaCheckout,
+                $"Check-out da reserva #{id} (placa {reserva.PlacaVeiculo}) em {reserva.DataCheckout:dd/MM/yyyy HH:mm}. " +
+                $"Check-in: {reserva.DataCheckin:dd/MM/yyyy HH:mm}, pagamento {reserva.FormaPagamento}, " +
+                $"valor final R$ {reserva.ValorFinal:N2}",
+                "Reserva", id));
 
             return Ok(reserva);
         }
