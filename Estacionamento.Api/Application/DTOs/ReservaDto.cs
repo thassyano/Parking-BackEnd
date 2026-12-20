@@ -104,6 +104,11 @@ public class CriarReservaPresencialDto
     /// Quando true, a reserva é criada como Pendente (sem check-in imediato).
     /// </summary>
     public bool ReservaFutura { get; set; } = false;
+
+    /// <summary>
+    /// Confirmação do admin para reservar mesmo sem vagas no dia. Sem ela, o dia lotado responde 409 (SEM_VAGAS).
+    /// </summary>
+    public bool PermitirExcedente { get; set; } = false;
 }
 
 // === Associar placa quando online chega ===
@@ -151,6 +156,7 @@ public class ReservaResponseDto
     public bool Pago { get; set; }
     public string Status { get; set; } = string.Empty;
     public string Origem { get; set; } = string.Empty;
+    public bool Excedente { get; set; }
     public DateTime? DataCheckin { get; set; }
     public DateTime? DataCheckout { get; set; }
     public string? Observacoes { get; set; }
@@ -282,6 +288,9 @@ public class CriarReservaLotePresencialDto
     [Required]
     [MinLength(1, ErrorMessage = "Informe pelo menos um veículo")]
     public List<CarroPresencialLoteDto> Carros { get; set; } = new();
+
+    /// <summary>Confirmação do admin para reservar mesmo sem vagas (vale para todos os veículos do lote).</summary>
+    public bool PermitirExcedente { get; set; } = false;
 }
 
 // === Editar marca/modelo/cor (qualquer perfil de admin) ===
