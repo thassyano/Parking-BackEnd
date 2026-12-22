@@ -80,6 +80,7 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Motivo).HasMaxLength(200);
             entity.Property(e => e.CriadoPor).HasMaxLength(50);
+            entity.Property(e => e.TipoVaga).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(e => new { e.Ativo, e.DataInicio, e.DataFim });
         });
 
