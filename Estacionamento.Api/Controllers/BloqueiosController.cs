@@ -41,16 +41,33 @@ public class BloqueiosController : ControllerBase
         if (fim <= inicio)
             return Ok(new BloqueioStatusDto { Bloqueado = false });
 
-        var bloqueio = await _repository.ObterQueCruzaAsync(inicio, fim);
-        if (bloqueio == null)
+        var cruzam = await _repository.ObterTodosQueCruzamAsync(inicio, fim);
+        if (cruzam.Count == 0)
             return Ok(new BloqueioStatusDto { Bloqueado = false });
+
+        // Bloqueio sem tipo vale para as duas vagas; os demais valem só para o seu tipo
+        var paraTodas = cruzam.FirstOrDefault(b => b.TipoVaga == null);
+        var daCoberta = paraTodas ?? cruzam.FirstOrDefault(b => b.TipoVaga == TipoVaga.Coberta);
+        var daDescoberta = paraTodas ?? cruzam.FirstOrDefault(b => b.TipoVaga == TipoVaga.Descoberta);
+
+        var tiposBloqueados = new List<string>();
+        if (daCoberta != null) tiposBloqueados.Add(nameof(TipoVaga.Coberta));
+        if (daDescoberta != null) tiposBloqueados.Add(nameof(TipoVaga.Descoberta));
+
+        if (tiposBloqueados.Count == 0)
+            return Ok(new BloqueioStatusDto { Bloqueado = false });
+
+        var tudoBloqueado = daCoberta != null && daDescoberta != null;
+        var principal = paraTodas ?? daCoberta ?? daDescoberta!;
 
         return Ok(new BloqueioStatusDto
         {
-            Bloqueado = true,
-            Mensagem = BloqueioMensagem.Montar(bloqueio),
-            DataInicio = bloqueio.DataInicio,
-            DataFim = bloqueio.DataFim
+            Bloqueado = tudoBloqueado,
+            TiposBloqueados = tiposBloqueados,
+            // Com os dois tipos bloqueados por bloqueios separados, a mensagem não cita um tipo só
+            Mensagem = BloqueioMensagem.Montar(principal, mencionarTipo: !tudoBloqueado),
+            DataInicio = principal.DataInicio,
+            DataFim = principal.DataFim
         });
     }
 
@@ -65,17 +82,27 @@ public class BloqueiosController : ControllerBase
         if (dto.DataFim <= dto.DataInicio)
             return BadRequest(new { message = "A data final deve ser depois da data inicial" });
 
+        // Vazio = todas as vagas; senão precisa ser um tipo existente
+        TipoVaga? tipoVaga = null;
+        if (!string.IsNullOrWhiteSpace(dto.TipoVaga))
+        {
+            if (!Enum.TryParse<TipoVaga>(dto.TipoVaga, true, out var tipo) || !Enum.IsDefined(tipo))
+                return BadRequest(new { message = "Tipo de vaga inválido" });
+            tipoVaga = tipo;
+        }
+
         var bloqueio = await _repository.CriarAsync(new BloqueioReserva
         {
             DataInicio = dto.DataInicio,
             DataFim = dto.DataFim,
             Motivo = string.IsNullOrWhiteSpace(dto.Motivo) ? null : dto.Motivo.Trim(),
+            TipoVaga = tipoVaga,
             CriadoPor = User.FindFirst(ClaimTypes.Name)?.Value
         });
 
         await _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
             User, AcaoLog.BloqueioCriado,
-            $"Reservas online bloqueadas de {bloqueio.DataInicio:dd/MM/yyyy HH:mm} até {bloqueio.DataFim:dd/MM/yyyy HH:mm}",
+            $"Reservas online {DescreverAlvo(bloqueio)} bloqueadas de {bloqueio.DataInicio:dd/MM/yyyy HH:mm} até {bloqueio.DataFim:dd/MM/yyyy HH:mm}",
             "BloqueioReserva", bloqueio.Id));
 
         return CreatedAtAction(nameof(Listar), MapToResponse(bloqueio));
@@ -95,11 +122,15 @@ public class BloqueiosController : ControllerBase
 
         await _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
             User, AcaoLog.BloqueioRemovido,
-            $"Bloqueio de {bloqueio.DataInicio:dd/MM/yyyy HH:mm} até {bloqueio.DataFim:dd/MM/yyyy HH:mm} removido",
+            $"Bloqueio {DescreverAlvo(bloqueio)} de {bloqueio.DataInicio:dd/MM/yyyy HH:mm} até {bloqueio.DataFim:dd/MM/yyyy HH:mm} removido",
             "BloqueioReserva", bloqueio.Id));
 
         return NoContent();
     }
+
+    /// <summary>"de todas as vagas" ou "de vaga coberta/descoberta", para os logs.</summary>
+    private static string DescreverAlvo(BloqueioReserva b) =>
+        b.TipoVaga == null ? "de todas as vagas" : $"de vaga {BloqueioMensagem.Descrever(b.TipoVaga.Value)}";
 
     private static BloqueioReservaResponseDto MapToResponse(BloqueioReserva b) => new()
     {
@@ -107,6 +138,7 @@ public class BloqueiosController : ControllerBase
         DataInicio = b.DataInicio,
         DataFim = b.DataFim,
         Motivo = b.Motivo,
+        TipoVaga = b.TipoVaga?.ToString(),
         Ativo = b.Ativo,
         CriadoPor = b.CriadoPor,
         DataCriacao = b.DataCriacao

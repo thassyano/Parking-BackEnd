@@ -61,7 +61,7 @@ public class ReservaService : IReservaService
             dto.DataEntrada, dto.DataSaidaPrevista,
             preco.ValorHorasAdicionaisAte6h, preco.ValorHorasAdicionaisAte12h, preco.ValorDiaria);
 
-        await VerificarBloqueioAsync(dto.DataEntrada, dto.DataSaidaPrevista);
+        await VerificarBloqueioAsync(dto.DataEntrada, dto.DataSaidaPrevista, tipoVaga);
         await VerificarDisponibilidadeAsync(tipoVaga, dto.DataEntrada, estadia.DiariasCobradas);
 
         var reserva = new Reserva
@@ -104,7 +104,11 @@ public class ReservaService : IReservaService
 
         // Confere o bloqueio de todos os carros antes de gravar qualquer um (tudo ou nada)
         foreach (var carro in dto.Carros)
-            await VerificarBloqueioAsync(carro.DataEntrada, carro.DataSaidaPrevista);
+        {
+            // Tipo inválido não barra aqui: a criação do carro responde o erro de sempre
+            TipoVaga? tipoDoCarro = Enum.TryParse<TipoVaga>(carro.TipoVaga, true, out var tipo) ? tipo : null;
+            await VerificarBloqueioAsync(carro.DataEntrada, carro.DataSaidaPrevista, tipoDoCarro);
+        }
 
         var criadas = new List<ReservaResponseDto>();
 
@@ -530,7 +534,7 @@ public class ReservaService : IReservaService
 
         var periodoMudou = entrada != reserva.DataEntrada || dto.DataSaidaPrevista != reserva.DataSaidaPrevista;
         if (periodoMudou)
-            await VerificarBloqueioAsync(entrada, dto.DataSaidaPrevista);
+            await VerificarBloqueioAsync(entrada, dto.DataSaidaPrevista, tipoVaga);
 
         await ReaplicarPeriodoAsync(reserva, entrada, dto.DataSaidaPrevista, tipoVaga);
         return MapToResponse(reserva);
@@ -660,6 +664,9 @@ public class ReservaService : IReservaService
 
         if (tipoVaga != reserva.TipoVaga)
         {
+            // Trocar para um tipo de vaga bloqueado no período não é permitido (bloqueios de todas as vagas não barram a troca)
+            await VerificarBloqueioAsync(reserva.DataEntrada, reserva.DataSaidaPrevista, tipoVaga, apenasDoTipo: true);
+
             // Trocar a vaga exige vaga livre do novo tipo e refaz o valor previsto
             await ReaplicarPeriodoAsync(reserva, reserva.DataEntrada, reserva.DataSaidaPrevista, tipoVaga, AplicarCampos);
         }
@@ -749,9 +756,10 @@ public class ReservaService : IReservaService
         return preco?.DescontoPixDinheiro ?? 0m;
     }
 
-    private async Task VerificarBloqueioAsync(DateTime inicio, DateTime fim)
+    private async Task VerificarBloqueioAsync(
+        DateTime inicio, DateTime fim, TipoVaga? tipoVaga = null, bool apenasDoTipo = false)
     {
-        var bloqueio = await _bloqueioRepository.ObterQueCruzaAsync(inicio, fim);
+        var bloqueio = await _bloqueioRepository.ObterQueCruzaAsync(inicio, fim, tipoVaga, apenasDoTipo);
         if (bloqueio != null)
             throw new InvalidOperationException(BloqueioMensagem.Montar(bloqueio));
     }
