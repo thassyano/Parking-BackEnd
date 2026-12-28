@@ -94,7 +94,7 @@ public class ConfirmacaoReservaWorker : BackgroundService
                     "Confirmação NÃO enviada para a reserva {Id}. Nova tentativa no próximo ciclo.", reserva.Id);
                 await logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistroSistema(
                     AcaoLog.WorkerWhatsAppFalha,
-                    $"Confirmação não enviada para reserva #{reserva.Id} (Twilio fora do ar, não configurado ou telefone inválido). Será tentado novamente.",
+                    $"Confirmação não enviada para reserva #{reserva.Id} (WhatsApp Cloud API fora do ar, não configurada, template recusado ou telefone inválido). Será tentado novamente.",
                     entidade: "Reserva",
                     entidadeId: reserva.Id,
                     sucesso: false));

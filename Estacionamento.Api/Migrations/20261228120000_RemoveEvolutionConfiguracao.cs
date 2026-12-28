@@ -7,7 +7,7 @@ using Estacionamento.Api.Infrastructure.Data;
 namespace Estacionamento.Api.Migrations
 {
     /// <summary>
-    /// O envio ativo de confirmações passa a ser feito só pelo Twilio, configurado por variáveis de ambiente.
+    /// O envio ativo de confirmações passa a ser feito só pela WhatsApp Cloud API (Meta), configurada por variáveis de ambiente.
     /// Remove da configuração as colunas da Evolution API (URL, chave e instância), que não são mais usadas.
     /// SQL idempotente, no mesmo estilo das migrations anteriores.
     /// </summary>

@@ -179,14 +179,14 @@ builder.Services.AddScoped<IMovimentacaoService, MovimentacaoService>();
 builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
 builder.Services.AddScoped<ILogAtividadeService, LogAtividadeService>();
 
-// Envio ativo de confirmações pelo WhatsApp via Twilio (credenciais em variáveis de ambiente: Twilio__*)
-builder.Services.Configure<TwilioOptions>(builder.Configuration.GetSection(TwilioOptions.Secao));
-builder.Services.AddHttpClient(TwilioConfirmacaoSender.NomeHttpClient, client =>
+// Envio ativo de confirmações pela WhatsApp Cloud API (Meta). Credenciais em variáveis de ambiente: WhatsApp__Meta__*
+builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection(WhatsAppOptions.Secao));
+builder.Services.AddHttpClient(MetaConfirmacaoSender.NomeHttpClient, client =>
 {
-    client.BaseAddress = new Uri("https://api.twilio.com/");
+    client.BaseAddress = new Uri("https://graph.facebook.com/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
-builder.Services.AddScoped<IConfirmacaoSender, TwilioConfirmacaoSender>();
+builder.Services.AddScoped<IConfirmacaoSender, MetaConfirmacaoSender>();
 builder.Services.AddHttpClient("Fipe", client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IVeiculoCatalogoService, VeiculoCatalogoService>();

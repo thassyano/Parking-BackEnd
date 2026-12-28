@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Estacionamento.Api.Application.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -7,72 +8,119 @@ using Microsoft.Extensions.Options;
 namespace Estacionamento.Api.Controllers;
 
 /// <summary>
-/// Webhook de status do Twilio (sent/delivered/read/failed/undelivered). Rota pública (o Twilio chama sem JWT),
-/// por isso o POST exige assinatura válida no cabeçalho X-Twilio-Signature (HMAC-SHA1 com o Auth Token).
+/// Webhook da WhatsApp Cloud API. Rota pública (a Meta chama sem JWT), por isso:
+/// o GET exige o verify token e o POST exige assinatura HMAC-SHA256 válida (X-Hub-Signature-256).
 /// </summary>
 [ApiController]
 [Route("api/whatsapp/webhook")]
 public class WhatsAppWebhookController : ControllerBase
 {
-    private readonly TwilioOptions _twilio;
+    private readonly MetaCloudOptions _meta;
     private readonly ILogger<WhatsAppWebhookController> _logger;
 
-    public WhatsAppWebhookController(IOptions<TwilioOptions> options, ILogger<WhatsAppWebhookController> logger)
+    public WhatsAppWebhookController(IOptions<WhatsAppOptions> options, ILogger<WhatsAppWebhookController> logger)
     {
-        _twilio = options.Value;
+        _meta = options.Value.Meta;
         _logger = logger;
     }
 
+    /// <summary>Handshake de verificação ao cadastrar a URL no painel da Meta.</summary>
+    [HttpGet]
+    public IActionResult Verificar(
+        [FromQuery(Name = "hub.mode")] string? mode,
+        [FromQuery(Name = "hub.verify_token")] string? token,
+        [FromQuery(Name = "hub.challenge")] string? challenge)
+    {
+        if (mode == "subscribe"
+            && !string.IsNullOrEmpty(_meta.WebhookVerifyToken)
+            && IgualTempoConstante(token, _meta.WebhookVerifyToken))
+            return Content(challenge ?? string.Empty, "text/plain");
+
+        return Forbid();
+    }
+
+    /// <summary>Recebe status de entrega (sent/delivered/read/failed) e mensagens do cliente.</summary>
     [HttpPost]
-    [Consumes("application/x-www-form-urlencoded")]
     public async Task<IActionResult> Receber()
     {
-        var form = await Request.ReadFormAsync();
-        var parametros = form.ToDictionary(p => p.Key, p => p.Value.ToString());
+        using var ms = new MemoryStream();
+        await Request.Body.CopyToAsync(ms);
+        var corpo = ms.ToArray();
 
-        if (!AssinaturaValida(_twilio.WebhookUrl, parametros, Request.Headers["X-Twilio-Signature"].ToString(), _twilio.AuthToken))
+        if (!AssinaturaValida(corpo, Request.Headers["X-Hub-Signature-256"].ToString(), _meta.AppSecret))
         {
-            _logger.LogWarning("Webhook Twilio com assinatura inválida, ou WebhookUrl/AuthToken não configurados.");
+            _logger.LogWarning("Webhook WhatsApp com assinatura inválida ou AppSecret não configurado.");
             return Unauthorized();
         }
 
-        parametros.TryGetValue("MessageSid", out var sid);
-        parametros.TryGetValue("MessageStatus", out var status);
-        parametros.TryGetValue("To", out var destino);
-
-        if (status is "failed" or "undelivered")
+        try
         {
-            parametros.TryGetValue("ErrorCode", out var codigo);
-            _logger.LogWarning("WhatsApp: entrega FALHOU (msg {Id}, dest. {Destino}): {Status} erro {Erro}",
-                sid, destino, status, codigo);
+            using var doc = JsonDocument.Parse(corpo);
+            foreach (var status in ExtrairStatus(doc.RootElement))
+            {
+                if (status.Status == "failed")
+                    _logger.LogWarning("WhatsApp: entrega FALHOU (msg {Id}, dest. {Destino}): {Erro}",
+                        status.Id, status.Destino, status.Erro);
+                else
+                    _logger.LogInformation("WhatsApp: mensagem {Id} -> {Status}", status.Id, status.Status);
+            }
         }
-        else
+        catch (JsonException ex)
         {
-            _logger.LogInformation("WhatsApp: mensagem {Id} -> {Status}", sid, status);
+            _logger.LogWarning(ex, "Webhook WhatsApp com JSON inválido.");
         }
 
-        // Sempre 200 para payload autenticado: o Twilio reenvia em caso de erro e isso só duplica eventos.
+        // Sempre 200 para payload autenticado: a Meta reenvia em caso de erro e isso só duplica eventos.
         return Ok();
     }
 
-    /// <summary>
-    /// Assinatura do Twilio: Base64(HMAC-SHA1(authToken, url + para cada parâmetro em ordem alfabética: nome + valor)).
-    /// A URL precisa ser exatamente a cadastrada no Twilio (por isso vem da configuração, não do request, que atrás do proxy do Railway chega como http).
-    /// </summary>
-    internal static bool AssinaturaValida(
-        string? url, IDictionary<string, string> parametros, string? assinatura, string? authToken)
+    internal static bool AssinaturaValida(byte[] corpo, string cabecalho, string? appSecret)
     {
-        if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(authToken) || string.IsNullOrEmpty(assinatura))
+        if (string.IsNullOrEmpty(appSecret) || !cabecalho.StartsWith("sha256=", StringComparison.Ordinal))
             return false;
 
-        var texto = new StringBuilder(url);
-        foreach (var par in parametros.OrderBy(p => p.Key, StringComparer.Ordinal))
-            texto.Append(par.Key).Append(par.Value);
+        var esperado = "sha256=" + Convert.ToHexString(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes(appSecret), corpo)).ToLowerInvariant();
 
-        var esperado = Convert.ToBase64String(
-            HMACSHA1.HashData(Encoding.UTF8.GetBytes(authToken), Encoding.UTF8.GetBytes(texto.ToString())));
-
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(assinatura), Encoding.UTF8.GetBytes(esperado));
+        return IgualTempoConstante(cabecalho, esperado);
     }
+
+    internal static IEnumerable<(string Id, string Status, string Destino, string? Erro)> ExtrairStatus(JsonElement raiz)
+    {
+        if (!raiz.TryGetProperty("entry", out var entries) || entries.ValueKind != JsonValueKind.Array)
+            yield break;
+
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (!entry.TryGetProperty("changes", out var changes) || changes.ValueKind != JsonValueKind.Array) continue;
+
+            foreach (var change in changes.EnumerateArray())
+            {
+                if (!change.TryGetProperty("value", out var value)
+                    || !value.TryGetProperty("statuses", out var statuses)
+                    || statuses.ValueKind != JsonValueKind.Array) continue;
+
+                foreach (var s in statuses.EnumerateArray())
+                {
+                    string? erro = null;
+                    if (s.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array && errs.GetArrayLength() > 0)
+                    {
+                        var e = errs[0];
+                        var code = e.TryGetProperty("code", out var c) ? c.ToString() : "?";
+                        var title = e.TryGetProperty("title", out var t) ? t.GetString() : null;
+                        erro = $"{code} {title}".Trim();
+                    }
+
+                    yield return (
+                        s.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+                        s.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "",
+                        s.TryGetProperty("recipient_id", out var r) ? r.GetString() ?? "" : "",
+                        erro);
+                }
+            }
+        }
+    }
+
+    private static bool IgualTempoConstante(string? a, string b) =>
+        a is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 }
