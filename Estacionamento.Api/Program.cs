@@ -8,6 +8,7 @@ using Estacionamento.Api.Infrastructure.Data;
 using Estacionamento.Api.Infrastructure.Repositories;
 using Estacionamento.Api.Application.Services;
 using Estacionamento.Api.Application.Workers;
+using Estacionamento.Api.Application.WhatsApp;
 using Estacionamento.Api.Helpers;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -178,8 +179,14 @@ builder.Services.AddScoped<IMovimentacaoService, MovimentacaoService>();
 builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
 builder.Services.AddScoped<ILogAtividadeService, LogAtividadeService>();
 
-// HttpClient para Evolution API
-builder.Services.AddHttpClient("EvolutionApi");
+// Envio ativo de confirmações pela WhatsApp Cloud API (Meta). Credenciais em variáveis de ambiente: WhatsApp__Meta__*
+builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection(WhatsAppOptions.Secao));
+builder.Services.AddHttpClient(MetaConfirmacaoSender.NomeHttpClient, client =>
+{
+    client.BaseAddress = new Uri("https://graph.facebook.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<IConfirmacaoSender, MetaConfirmacaoSender>();
 builder.Services.AddHttpClient("Fipe", client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IVeiculoCatalogoService, VeiculoCatalogoService>();

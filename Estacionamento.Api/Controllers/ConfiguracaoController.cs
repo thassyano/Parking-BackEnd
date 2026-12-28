@@ -51,9 +51,6 @@ public class ConfiguracaoController : ControllerBase
         if (dto.TrasladoGratisAPartirDiarias.HasValue) config.TrasladoGratisAPartirDiarias = dto.TrasladoGratisAPartirDiarias.Value;
         if (dto.TelefoneWhatsApp != null) config.TelefoneWhatsApp = dto.TelefoneWhatsApp;
         if (dto.MensagemWhatsApp != null) config.MensagemWhatsApp = dto.MensagemWhatsApp;
-        if (dto.EvolutionApiUrl != null) config.EvolutionApiUrl = dto.EvolutionApiUrl;
-        if (dto.EvolutionApiKey != null) config.EvolutionApiKey = dto.EvolutionApiKey;
-        if (dto.EvolutionInstanceName != null) config.EvolutionInstanceName = dto.EvolutionInstanceName;
         if (dto.UrlConfirmacaoFrontend != null) config.UrlConfirmacaoFrontend = dto.UrlConfirmacaoFrontend;
         if (dto.HorasAntecedenciaConfirmacao.HasValue) config.HorasAntecedenciaConfirmacao = dto.HorasAntecedenciaConfirmacao.Value;
 
@@ -84,9 +81,6 @@ public class ConfiguracaoController : ControllerBase
         ["Traslado grátis a partir de (diárias)"] = c.TrasladoGratisAPartirDiarias.ToString(),
         ["WhatsApp"] = c.TelefoneWhatsApp,
         ["Mensagem do WhatsApp"] = c.MensagemWhatsApp,
-        ["URL da Evolution API"] = c.EvolutionApiUrl,
-        ["Chave da Evolution API"] = string.IsNullOrEmpty(c.EvolutionApiKey) ? null : "(definida)",
-        ["Instância da Evolution"] = c.EvolutionInstanceName,
         ["URL de confirmação"] = c.UrlConfirmacaoFrontend,
         ["Horas de antecedência da confirmação"] = c.HorasAntecedenciaConfirmacao.ToString()
     };
@@ -114,11 +108,6 @@ public class ConfiguracaoController : ControllerBase
         TrasladoGratisAPartirDiarias = c.TrasladoGratisAPartirDiarias,
         TelefoneWhatsApp = c.TelefoneWhatsApp,
         MensagemWhatsApp = c.MensagemWhatsApp,
-        EvolutionApiUrl = c.EvolutionApiUrl,
-        EvolutionInstanceName = c.EvolutionInstanceName,
-        EvolutionConfigurada = !string.IsNullOrEmpty(c.EvolutionApiUrl)
-            && !string.IsNullOrEmpty(c.EvolutionApiKey)
-            && !string.IsNullOrEmpty(c.EvolutionInstanceName),
         UrlConfirmacaoFrontend = c.UrlConfirmacaoFrontend,
         HorasAntecedenciaConfirmacao = c.HorasAntecedenciaConfirmacao,
         DataAtualizacao = c.DataAtualizacao
