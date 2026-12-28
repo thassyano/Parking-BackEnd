@@ -16,9 +16,11 @@ namespace Estacionamento.Api.Application.WhatsApp;
 /// e um botão de URL dinâmica: https://SEU-FRONT/confirmar?token={{7}}
 /// (no Twilio a numeração das variáveis é única para corpo e botão; a 7 é só o token da reserva).
 /// </summary>
-public partial class TwilioConfirmacaoSender : IConfirmacaoSender
+public class TwilioConfirmacaoSender : IConfirmacaoSender
 {
     public const string NomeHttpClient = "TwilioApi";
+
+    private static readonly Regex Espacos = new(@"\s+", RegexOptions.Compiled);
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly TwilioOptions _options;
@@ -121,10 +123,7 @@ public partial class TwilioConfirmacaoSender : IConfirmacaoSender
     /// <summary>Variáveis de template não podem ser vazias nem ter quebra de linha/tab ou 4+ espaços seguidos.</summary>
     internal static string LimparParametro(string? valor)
     {
-        var limpo = EspacosRegex().Replace(valor ?? string.Empty, " ").Trim();
+        var limpo = Espacos.Replace(valor ?? string.Empty, " ").Trim();
         return limpo.Length == 0 ? "-" : limpo;
     }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex EspacosRegex();
 }
