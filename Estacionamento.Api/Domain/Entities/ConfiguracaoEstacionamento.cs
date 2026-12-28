@@ -22,11 +22,6 @@ public class ConfiguracaoEstacionamento
     public string? TelefoneWhatsApp { get; set; }
     public string? MensagemWhatsApp { get; set; }
 
-    // Evolution API (envio ativo de mensagens)
-    public string? EvolutionApiUrl { get; set; }
-    public string? EvolutionApiKey { get; set; }
-    public string? EvolutionInstanceName { get; set; }
-
     // URL base do front-end para link de confirmacao
     public string? UrlConfirmacaoFrontend { get; set; }
 

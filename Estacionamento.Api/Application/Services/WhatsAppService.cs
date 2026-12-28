@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using Estacionamento.Api.Application.DTOs;
 using Estacionamento.Api.Domain.Entities;
 using Estacionamento.Api.Infrastructure.Repositories;
@@ -12,70 +10,19 @@ public interface IWhatsAppService
     Task<WhatsAppRedirectDto> GerarLinkLoteAsync(List<int> reservaIds);
     Task<WhatsAppRedirectDto> GerarLinkAlteracaoAsync(int reservaId);
     Task<WhatsAppRedirectDto> GerarLinkAlteracaoLoteAsync(List<int> reservaIds);
-    Task<bool> EnviarConfirmacaoViaEvolutionAsync(Reserva reserva, ConfiguracaoEstacionamento config);
 }
 
 public class WhatsAppService : IWhatsAppService
 {
-    private const string AvisoVagaCoberta = "⚠️ Vagas cobertas estão sujeitas à disponibilidade no momento da chegada.";
-
     private readonly IReservaRepository _reservaRepository;
     private readonly IConfiguracaoRepository _configuracaoRepository;
-    private readonly IHttpClientFactory _httpClientFactory;
 
     public WhatsAppService(
         IReservaRepository reservaRepository,
-        IConfiguracaoRepository configuracaoRepository,
-        IHttpClientFactory httpClientFactory)
+        IConfiguracaoRepository configuracaoRepository)
     {
         _reservaRepository = reservaRepository;
         _configuracaoRepository = configuracaoRepository;
-        _httpClientFactory = httpClientFactory;
-    }
-
-    public async Task<bool> EnviarConfirmacaoViaEvolutionAsync(Reserva reserva, ConfiguracaoEstacionamento config)
-    {
-        if (string.IsNullOrEmpty(config.EvolutionApiUrl)
-            || string.IsNullOrEmpty(config.EvolutionApiKey)
-            || string.IsNullOrEmpty(config.EvolutionInstanceName))
-            return false;
-
-        var telefone = FormatarTelefoneInternacional(reserva.TelefoneCliente);
-        if (string.IsNullOrEmpty(telefone))
-            return false;
-
-        var linkConfirmacao = string.IsNullOrEmpty(config.UrlConfirmacaoFrontend)
-            ? $"(link de confirmação não configurado - token: {reserva.ConfirmacaoToken})"
-            : $"{config.UrlConfirmacaoFrontend.TrimEnd('/')}/confirmar?token={reserva.ConfirmacaoToken}";
-
-        var nomeEstacionamento = string.IsNullOrEmpty(config.NomeEstacionamento)
-            ? "Estacionamento"
-            : config.NomeEstacionamento;
-
-        var mensagem = $"Olá {reserva.NomeCliente}! 🅿️\n\n" +
-            $"Você tem uma reserva no *{nomeEstacionamento}*:\n\n" +
-            $"📅 Entrada: {reserva.DataEntrada:dd/MM/yyyy}\n" +
-            $"🚗 Placa: {reserva.PlacaVeiculo ?? "-"}\n" +
-            $"🔑 Vaga: {reserva.TipoVaga}\n" +
-            $"📆 Dias: {reserva.QtdDias}\n" +
-            (reserva.TipoVaga == TipoVaga.Coberta ? $"{AvisoVagaCoberta}\n" : string.Empty) + "\n" +
-            $"✅ *Para CONFIRMAR sua reserva, clique aqui:*\n{linkConfirmacao}\n\n" +
-            $"⚠️ Se não confirmar antes da data de entrada, a reserva será cancelada automaticamente.\n\n" +
-            $"📍 Localização: https://maps.app.goo.gl/NKGxJoH1GgiaJHDE9\n\n" +
-            $"Dúvidas? {config.TelefoneWhatsApp ?? ""}";
-
-        var payload = new { number = telefone, text = mensagem };
-        var json = JsonSerializer.Serialize(payload);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-        var url = $"{config.EvolutionApiUrl.TrimEnd('/')}/message/sendText/{config.EvolutionInstanceName}";
-
-        var client = _httpClientFactory.CreateClient("EvolutionApi");
-        client.DefaultRequestHeaders.Clear();
-        client.DefaultRequestHeaders.Add("apikey", config.EvolutionApiKey);
-
-        var response = await client.PostAsync(url, content);
-        return response.IsSuccessStatusCode;
     }
 
     /// <summary>
@@ -88,7 +35,7 @@ public class WhatsAppService : IWhatsAppService
         return digits.Length is 10 or 11 ? "55" + digits : digits;
     }
 
-    private static string? FormatarTelefoneInternacional(string telefone)
+    internal static string? FormatarTelefoneInternacional(string telefone)
     {
         var digits = new string(telefone.Where(char.IsDigit).ToArray());
 

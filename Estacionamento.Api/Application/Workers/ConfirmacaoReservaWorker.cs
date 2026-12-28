@@ -1,5 +1,6 @@
 using Estacionamento.Api.Application.DTOs;
 using Estacionamento.Api.Application.Services;
+using Estacionamento.Api.Application.WhatsApp;
 using Estacionamento.Api.Domain.Entities;
 using Estacionamento.Api.Helpers;
 using Estacionamento.Api.Infrastructure.Repositories;
@@ -52,12 +53,12 @@ public class ConfirmacaoReservaWorker : BackgroundService
         }
 
         await CancelarNaoConfirmadasAsync(services.ReservaRepo, services.LogService);
-        await EnviarNotificacoesAsync(services.ReservaRepo, services.WhatsAppService, services.LogService, config);
+        await EnviarNotificacoesAsync(services.ReservaRepo, services.ConfirmacaoSender, services.LogService, config);
     }
 
     private async Task EnviarNotificacoesAsync(
         IReservaRepository reservaRepo,
-        IWhatsAppService whatsAppService,
+        IConfirmacaoSender confirmacaoSender,
         ILogAtividadeService logService,
         ConfiguracaoEstacionamento config)
     {
@@ -71,19 +72,19 @@ public class ConfirmacaoReservaWorker : BackgroundService
         _logger.LogInformation("{count} reserva(s) para notificar.", reservas.Count);
 
         foreach (var reserva in reservas)
-            await NotificarReservaAsync(reserva, reservaRepo, whatsAppService, logService, config);
+            await NotificarReservaAsync(reserva, reservaRepo, confirmacaoSender, logService, config);
     }
 
     private async Task NotificarReservaAsync(
         Reserva reserva,
         IReservaRepository reservaRepo,
-        IWhatsAppService whatsAppService,
+        IConfirmacaoSender confirmacaoSender,
         ILogAtividadeService logService,
         ConfiguracaoEstacionamento config)
     {
         try
         {
-            var enviado = await whatsAppService.EnviarConfirmacaoViaEvolutionAsync(reserva, config);
+            var enviado = await confirmacaoSender.EnviarAsync(reserva, config);
 
             if (!enviado)
             {
@@ -93,7 +94,7 @@ public class ConfirmacaoReservaWorker : BackgroundService
                     "Confirmação NÃO enviada para a reserva {Id}. Nova tentativa no próximo ciclo.", reserva.Id);
                 await logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistroSistema(
                     AcaoLog.WorkerWhatsAppFalha,
-                    $"Confirmação não enviada para reserva #{reserva.Id} (Evolution API fora do ar, não configurada ou telefone inválido). Será tentado novamente.",
+                    $"Confirmação não enviada para reserva #{reserva.Id} (WhatsApp Cloud API fora do ar, não configurada, template recusado ou telefone inválido). Será tentado novamente.",
                     entidade: "Reserva",
                     entidadeId: reserva.Id,
                     sucesso: false));
@@ -158,12 +159,12 @@ public class ConfirmacaoReservaWorker : BackgroundService
         }
     }
 
-    private static (IReservaRepository ReservaRepo, IConfiguracaoRepository ConfiguracaoRepo, IWhatsAppService WhatsAppService, ILogAtividadeService LogService)
+    private static (IReservaRepository ReservaRepo, IConfiguracaoRepository ConfiguracaoRepo, IConfirmacaoSender ConfirmacaoSender, ILogAtividadeService LogService)
         ResolverServicos(IServiceScope scope) =>
     (
         scope.ServiceProvider.GetRequiredService<IReservaRepository>(),
         scope.ServiceProvider.GetRequiredService<IConfiguracaoRepository>(),
-        scope.ServiceProvider.GetRequiredService<IWhatsAppService>(),
+        scope.ServiceProvider.GetRequiredService<IConfirmacaoSender>(),
         scope.ServiceProvider.GetRequiredService<ILogAtividadeService>()
     );
 }
