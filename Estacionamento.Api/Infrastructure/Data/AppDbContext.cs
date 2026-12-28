@@ -94,9 +94,6 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ValorTraslado).HasPrecision(18, 2);
             entity.Property(e => e.TelefoneWhatsApp).HasMaxLength(20);
             entity.Property(e => e.MensagemWhatsApp).HasMaxLength(1000);
-            entity.Property(e => e.EvolutionApiUrl).HasMaxLength(500);
-            entity.Property(e => e.EvolutionApiKey).HasMaxLength(200);
-            entity.Property(e => e.EvolutionInstanceName).HasMaxLength(100);
             entity.Property(e => e.UrlConfirmacaoFrontend).HasMaxLength(500);
         });
 

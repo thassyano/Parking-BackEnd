@@ -22,7 +22,6 @@ public static class AcaoLog
     public const string ReservaConfirmadaCliente = "ReservaConfirmadaCliente";
 
     public const string ConfiguracaoAtualizada = "ConfiguracaoAtualizada";
-    public const string ConfiguracaoTesteEvolution = "ConfiguracaoTesteEvolution";
     public const string PrecoCriado = "PrecoCriado";
 
     public const string ReservaVeiculoAlterado = "ReservaVeiculoAlterado";
@@ -43,7 +42,7 @@ public static class AcaoLog
         AdminCriado, AdminAtualizado, AdminAtivado, AdminDesativado, AdminExcluido,
         ReservaOnline, ReservaPresencial, ReservaAlterada, ReservaPlacaAssociada,
         ReservaCheckin, ReservaCheckout, ReservaCancelada, ReservaConfirmadaCliente,
-        ConfiguracaoAtualizada, ConfiguracaoTesteEvolution, PrecoCriado,
+        ConfiguracaoAtualizada, PrecoCriado,
         ReservaVeiculoAlterado, ReservaPagamentoAlterado, ReservaSobrescrita, ReservaEditada, ReservaAlteradaCliente, BloqueioCriado, BloqueioRemovido,
         WorkerWhatsAppEnviado, WorkerWhatsAppFalha, WorkerCancelamentoAutomatico
     ];

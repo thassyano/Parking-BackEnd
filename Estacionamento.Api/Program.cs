@@ -8,6 +8,7 @@ using Estacionamento.Api.Infrastructure.Data;
 using Estacionamento.Api.Infrastructure.Repositories;
 using Estacionamento.Api.Application.Services;
 using Estacionamento.Api.Application.Workers;
+using Estacionamento.Api.Application.WhatsApp;
 using Estacionamento.Api.Helpers;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -178,8 +179,14 @@ builder.Services.AddScoped<IMovimentacaoService, MovimentacaoService>();
 builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
 builder.Services.AddScoped<ILogAtividadeService, LogAtividadeService>();
 
-// HttpClient para Evolution API
-builder.Services.AddHttpClient("EvolutionApi");
+// Envio ativo de confirmações pelo WhatsApp via Twilio (credenciais em variáveis de ambiente: Twilio__*)
+builder.Services.Configure<TwilioOptions>(builder.Configuration.GetSection(TwilioOptions.Secao));
+builder.Services.AddHttpClient(TwilioConfirmacaoSender.NomeHttpClient, client =>
+{
+    client.BaseAddress = new Uri("https://api.twilio.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<IConfirmacaoSender, TwilioConfirmacaoSender>();
 builder.Services.AddHttpClient("Fipe", client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IVeiculoCatalogoService, VeiculoCatalogoService>();
