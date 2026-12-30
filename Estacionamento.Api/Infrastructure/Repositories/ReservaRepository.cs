@@ -9,7 +9,7 @@ public interface IReservaRepository
     Task<IEnumerable<Reserva>> ObterTodasAsync();
     Task<Reserva?> ObterPorIdAsync(int id);
     Task<Reserva?> ObterPorTokenAsync(Guid token);
-    Task<IEnumerable<Reserva>> ObterPorPeriodoAsync(DateTime dataInicio, DateTime dataFim);
+    Task<IEnumerable<Reserva>> ObterMovimentoCaixaAsync(DateTime dataInicio, DateTime dataFim);
     Task<IEnumerable<Reserva>> ObterEntradasPrevistasAsync(DateTime inicio, DateTime fim);
     Task<IEnumerable<Reserva>> ObterSaidasPrevistasAsync(DateTime inicio, DateTime fim);
     Task<IEnumerable<Reserva>> ObterFiltradoAsync(DateTime? dataInicio, DateTime? dataFim, StatusReserva? status, TipoVaga? tipoVaga, string? placaVeiculo);
@@ -95,13 +95,17 @@ public class ReservaRepository : IReservaRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Reserva>> ObterPorPeriodoAsync(DateTime dataInicio, DateTime dataFim)
+    /// <summary>Reservas com qualquer movimento no período: entrada prevista, check-in, check-out ou pagamento.</summary>
+    public async Task<IEnumerable<Reserva>> ObterMovimentoCaixaAsync(DateTime dataInicio, DateTime dataFim)
     {
         var inicio = ToUtc(dataInicio);
         var fim = ToUtc(dataFim);
 
         return await _context.Reservas
-            .Where(r => r.DataEntrada >= inicio && r.DataEntrada <= fim)
+            .Where(r => (r.DataEntrada >= inicio && r.DataEntrada <= fim)
+                || (r.DataCheckin >= inicio && r.DataCheckin <= fim)
+                || (r.DataCheckout >= inicio && r.DataCheckout <= fim)
+                || (r.DataPagamento >= inicio && r.DataPagamento <= fim))
             .OrderBy(r => r.DataEntrada)
             .ToListAsync();
     }
