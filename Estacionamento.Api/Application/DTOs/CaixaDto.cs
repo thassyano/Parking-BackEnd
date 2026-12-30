@@ -20,6 +20,7 @@ public class FechamentoCaixaResponseDto
     public int ReservasPagas { get; set; }
     public int ReservasCanceladas { get; set; }
     public int ReservasPendentes { get; set; }
+    public int CheckinsRealizados { get; set; }
 
     public decimal ReceitaTotal { get; set; }
     public decimal ReceitaPix { get; set; }
@@ -29,7 +30,10 @@ public class FechamentoCaixaResponseDto
     public int VagasCobertas { get; set; }
     public int VagasDescobertas { get; set; }
 
+    /// <summary>Entradas do período (previstas ou com check-in).</summary>
     public List<ReservaResumoCaixaDto> Reservas { get; set; } = new();
+    /// <summary>Check-outs pagos no período; é a base da receita.</summary>
+    public List<ReservaResumoCaixaDto> Saidas { get; set; } = new();
 }
 
 public class ReservaResumoCaixaDto
@@ -40,6 +44,8 @@ public class ReservaResumoCaixaDto
     public string? PlacaVeiculo { get; set; }
     public string TipoVaga { get; set; } = string.Empty;
     public DateTime DataEntrada { get; set; }
+    public DateTime? DataCheckin { get; set; }
+    public DateTime? DataPagamento { get; set; }
     public int QtdDias { get; set; }
     public decimal ValorFinal { get; set; }
     public string? FormaPagamento { get; set; }
