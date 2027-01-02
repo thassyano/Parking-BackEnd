@@ -153,14 +153,14 @@ public class ReservasController : ControllerBase
     private IActionResult SemVagas(SemVagasException ex) =>
         Conflict(new { message = ex.Message, code = "SEM_VAGAS" });
 
-    private Task RegistrarExcedenteAsync(ReservaResponseDto reserva)
+    private Task RegistrarExcedenteAsync(ReservaResponseDto reserva, string acao = "criada")
     {
         if (!reserva.Excedente)
             return Task.CompletedTask;
 
         return _logService.RegistrarAsync(LogAtividadeHttpExtensions.CriarRegistro(
             User, AcaoLog.ReservaExcedente,
-            $"Reserva #{reserva.Id} (placa {reserva.PlacaVeiculo}) criada acima da lotação: " +
+            $"Reserva #{reserva.Id} (placa {reserva.PlacaVeiculo}) {acao} acima da lotação: " +
             $"vaga {reserva.TipoVaga}, {reserva.DataEntrada:dd/MM/yyyy HH:mm} - {reserva.DataSaidaPrevista:dd/MM/yyyy HH:mm}",
             "Reserva", reserva.Id));
     }
@@ -502,7 +502,15 @@ public class ReservasController : ControllerBase
                 $"placa: {antes?.PlacaVeiculo ?? "-"} -> {reserva.PlacaVeiculo ?? "-"}",
                 "Reserva", id));
 
+            // Só registra quando a edição colocou a reserva acima da lotação (não em toda edição de uma excedente)
+            if (antes?.Excedente != true || antes.TipoVaga != reserva.TipoVaga)
+                await RegistrarExcedenteAsync(reserva, "editada");
+
             return Ok(reserva);
+        }
+        catch (SemVagasException ex)
+        {
+            return SemVagas(ex);
         }
         catch (InvalidOperationException ex)
         {

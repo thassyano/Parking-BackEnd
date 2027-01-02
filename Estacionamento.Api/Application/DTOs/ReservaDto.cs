@@ -430,6 +430,11 @@ public class EditarReservaAdminDto
 
     /// <summary>Opcional: nova saída prevista. Nulo = mantém.</summary>
     public DateTime? DataSaidaPrevista { get; set; }
+
+    /// <summary>
+    /// Confirmação do admin para trocar vaga/período mesmo sem vagas. Sem ela, o dia lotado responde 409 (SEM_VAGAS).
+    /// </summary>
+    public bool PermitirExcedente { get; set; } = false;
 }
 
 // === Cliente: "Já tenho uma reserva" ===
