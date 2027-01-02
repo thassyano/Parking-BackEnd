@@ -601,7 +601,8 @@ public class ReservaService : IReservaService
         if (mudouPeriodo || mudouVaga)
         {
             // Refaz disponibilidade e valores previstos; os campos só são aplicados se tudo for válido
-            await ReaplicarPeriodoAsync(reserva, entrada, saida, tipoVaga, AplicarCampos, admin: true);
+            await ReaplicarPeriodoAsync(
+                reserva, entrada, saida, tipoVaga, AplicarCampos, admin: true, permitirExcedente: dto.PermitirExcedente);
         }
         else
         {
@@ -770,7 +771,7 @@ public class ReservaService : IReservaService
     /// <summary>Aplica novo período/vaga a uma reserva ainda não iniciada, refazendo disponibilidade e valores.</summary>
     private async Task ReaplicarPeriodoAsync(
         Reserva reserva, DateTime entrada, DateTime saidaPrevista, TipoVaga tipoVaga,
-        Action<Reserva>? aplicarAlteracoes = null, bool admin = false)
+        Action<Reserva>? aplicarAlteracoes = null, bool admin = false, bool permitirExcedente = false)
     {
         if (saidaPrevista <= entrada)
             throw new InvalidOperationException("A saída deve ser depois da entrada");
@@ -784,12 +785,13 @@ public class ReservaService : IReservaService
 
         // A própria reserva não conta como vaga ocupada na verificação.
         // Reserva excedente editada pelo admin não é barrada pela lotação; a marca só se mantém se o dia ainda estiver lotado.
+        // Com PermitirExcedente o admin confirma a troca num dia lotado e a reserva passa a ser excedente.
         // Edição feita pelo cliente nunca ignora a lotação.
         var faltaDeVaga = await ObterFaltaDeVagaAsync(tipoVaga, entrada, estadia.DiariasCobradas, reserva.Id);
         var excedenteMantido = admin && reserva.Excedente;
-        if (faltaDeVaga != null && !excedenteMantido)
+        if (faltaDeVaga != null && !excedenteMantido && !permitirExcedente)
             throw new SemVagasException(faltaDeVaga);
-        if (excedenteMantido)
+        if (excedenteMantido || permitirExcedente)
             reserva.Excedente = faltaDeVaga != null;
 
         reserva.DataEntrada = entrada;
